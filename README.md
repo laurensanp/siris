@@ -30,6 +30,7 @@ our Vulkan port of Iris ([iris-vulkan](https://github.com/laurensanp/iris-vulkan
 
 * [What you need](#what-you-need)
 * [Install (players)](#install-players)
+* [Linux](#linux)
 * [Lunar Client](#lunar-client)
 * [Settings](#settings)
 * [Shader packs (Vitrail)](#shader-packs-vitrail)
@@ -78,6 +79,44 @@ tested here.
 Updating: close the game, replace the jars, start again. Your settings stay in
 `config/siris.properties`; the pack's settings in `shaderpacks/<pack>.txt`. Coming from an `iris-dlss-*.jar`:
 remove it (the new jar has another name), its config is taken over, its `iris-dlss/` folder can be deleted.
+
+## Linux
+
+Super Resolution runs on Linux x86_64. Frame Generation and the presenter window do not: DLSS output goes through the
+game's own swapchain, and the settings screens show both as unavailable.
+
+You need an NVIDIA RTX GPU (RTX 20 or newer) with the proprietary driver (it ships `libnvidia-ngx.so.1`), Wayland or
+X11, Java 25, and Minecraft 26.3 with Fabric Loader 0.20.1+. Install the jar like on Windows (`mods/`, any launcher,
+for example Prism). The jar carries `libsiris.so` and NVIDIA's `libnvidia-ngx-dlss.so.310.9.16`.
+
+Tested systems:
+
+| GPU | Driver | OS / session | Launcher | Result |
+|---|---|---|---|---|
+| RTX 3060 | 620.73.04 | NixOS, Wayland (SDL) | Prism Launcher, Fabric 0.20.1, Sodium, WEITER, Vitrail | Super Resolution works |
+
+Not working or not tested on Linux:
+
+- Frame Generation and the presenter window: not available (Windows only). The settings screens show both as
+  unavailable and `vulkanPresent`/`frameGeneration` are ignored.
+- X11: untested.
+- Other GPUs, distributions and AMD/Intel: untested (DLSS needs an NVIDIA RTX GPU anyway).
+- Lunar Client on Linux: untested.
+
+Build (needs git, docker and JDK 25):
+
+```sh
+cd dlss-bridge
+./fetch-deps.sh                 # DLSS SDK v310.9.16 + Vulkan headers into third_party/
+JAVA_HOME=/path/to/jdk-25 ./build-container.sh   # out/libsiris.so, built against glibc 2.31 and checked
+cd ../mod
+./gradlew build                 # build/libs/siris-*.jar
+```
+
+`build-container.sh` builds in an Ubuntu 20.04 container so the library loads on current distributions.
+`CMakeLists.txt` also works directly, but a library built on a recent host may need a newer glibc. A jar that
+should run on both platforms needs `siris.dll` (from `build.bat`) and the Linux files in `dlss-bridge/out` before
+`gradlew build`.
 
 ## Lunar Client
 
