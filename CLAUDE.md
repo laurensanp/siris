@@ -351,7 +351,8 @@ PATCH answers 400 the v3 field name is off: set Client-only on the version page.
 API while the project is in review.
 
 Newest first:
-- v1.4.0 (2026-11-28, Latest): DLSS-G pUI as premultiplied GUI colour + alpha (banded skies in generated frames gone), per-part motion vectors, third-party notices in the jar. Modrinth h4tdvfLv. Installed in Lunar 2026-11-28 (surv, dlss-optimized, dlss-test), not started there by me.
+- v1.5.0 (2026-12-02, Latest): Linux x86_64 Super Resolution (PR #12, v3rm1n0), one jar for both systems (66 MB). Modrinth B8Lm88Y2. Windows dev run OK (FG x2, 288-294 shown); final Linux build not run yet (v3rm1n0 asked in the PR). Not installed in Lunar. Linux files: built in WSL (`~/siris-linux-build`, docker as root), copied to `dlss-bridge/out`; rebuild them when bridge.cpp changes.
+- v1.4.0 (2026-11-28): DLSS-G pUI as premultiplied GUI colour + alpha (banded skies in generated frames gone), per-part motion vectors, third-party notices in the jar. Modrinth h4tdvfLv. Installed in Lunar 2026-11-28 (surv, dlss-optimized, dlss-test), not started there by me.
 - v1.3.4 (2026-11-28): jitter only the frame's own camera (PR #8, SpinGiantCRM), x jitter sign back to +jitterX. Modrinth Xb5g5lQv. Not installed in Lunar.
 - v1.3.3 (2026-11-26): single-mip attachment views for render passes (PR #7, SpinGiantCRM; VUID-12486 with mipmapped pack targets; @WrapOperation added by us). Modrinth hX58uGFI.
 - v1.3.2 (2026-11-26): `VK_KHR_format_feature_flags2` with optical flow (PR #6, SpinGiantCRM; validation VUID-01387 on Vulkan 1.2). Modrinth rphMDZvq.
