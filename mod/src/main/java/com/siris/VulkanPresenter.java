@@ -45,7 +45,8 @@ public final class VulkanPresenter {
 
     /** The presenter should show this frame (decided before the game acquires its swapchain image). */
     public static boolean wanted() {
-        return DlssConfig.vulkanPresent && !failed && DlssUpscaler.isActive() && DlssUpscaler.hasResources();
+        return Platform.presenterSupported() && DlssConfig.vulkanPresent && !failed && DlssUpscaler.isActive()
+            && DlssUpscaler.hasResources();
     }
 
     /** VulkanGpuSurface.configure: the game's VSync setting (FIFO = on). */
@@ -228,6 +229,9 @@ public final class VulkanPresenter {
     /** F3 / settings line. */
     /** Short form of {@link #statusLine()} for the settings screen and the overlay. */
     public static String compactStatus() {
+        if (!Platform.presenterSupported()) {
+            return "No presenter on Linux";
+        }
         if (!DlssConfig.vulkanPresent) {
             return "Presenter off";
         }
@@ -250,6 +254,9 @@ public final class VulkanPresenter {
     }
 
     public static String statusLine() {
+        if (!Platform.presenterSupported()) {
+            return "Output: game swapchain (no presenter on Linux)";
+        }
         if (!DlssConfig.vulkanPresent) {
             return "Output: game swapchain";
         }

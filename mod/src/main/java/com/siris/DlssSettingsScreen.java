@@ -70,9 +70,9 @@ public class DlssSettingsScreen extends Screen {
             v -> DlssConfig.sharpness = v / 100.0F, v -> v == 0 ? "off" : v + " %",
             "Contrast-adaptive sharpening after DLSS."), dlss);
 
-        section("Frame Generation");
+        section(Platform.presenterSupported() ? "Frame Generation" : "Frame Generation (not on Linux: no presenter)");
         add(toggle("Frame Generation", DlssConfig.frameGeneration, "One generated frame between two rendered ones "
-            + "(RTX 40/50). Needs the DLSS presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\".",
+            + "(RTX 40/50). Needs the DLSS presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\". Not available on Linux.",
             value -> {
                 DlssConfig.frameGeneration = value;
                 VulkanPresenter.retry();
@@ -84,10 +84,10 @@ public class DlssSettingsScreen extends Screen {
         add(toggle("Limit to monitor", DlssConfig.fgMonitorLimit, SodiumOptions.FG_MONITOR_LIMIT_TOOLTIP,
             value -> DlssConfig.fgMonitorLimit = value), dlss && DlssConfig.vulkanPresent && DlssConfig.frameGeneration);
         add(toggle("DLSS presenter", DlssConfig.vulkanPresent, "Show frames through the DLSS presenter's own "
-            + "swapchain (needed for Frame Generation, paces frames for lower latency).", value -> {
+            + "swapchain (needed for Frame Generation, paces frames for lower latency). Not available on Linux.", value -> {
                 DlssConfig.vulkanPresent = value;
                 VulkanPresenter.retry();
-            }), dlss);
+            }), dlss && Platform.presenterSupported());
 
         section("Display and advanced");
         add(cycle("Overlay", DlssConfig.Overlay.values(), DlssConfig.overlay, o -> o.label,

@@ -102,7 +102,7 @@ public class SodiumOptions implements ConfigEntryPoint {
                         .setName(text("Frame Generation"))
                         .setTooltip(text("DLSS Frame Generation: one generated frame between two rendered ones, "
                             + "about twice the fps shown, slightly more latency. RTX 40/50 only. Needs the DLSS "
-                            + "presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\"."))
+                            + "presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\". Not available on Linux."))
                         .setImpact(OptionImpact.HIGH)
                         .setDefaultValue(true)
                         .setEnabledProvider(state -> dlssOn(state) && state.readBooleanOption(PRESENTER),
@@ -136,10 +136,10 @@ public class SodiumOptions implements ConfigEntryPoint {
                     .addOption(builder.createBooleanOption(PRESENTER)
                         .setName(text("DLSS presenter"))
                         .setTooltip(text("Show frames through the DLSS presenter's own swapchain instead of the "
-                            + "game's. Needed for Frame Generation; also paces frames for lower latency."))
+                            + "game's. Needed for Frame Generation; also paces frames for lower latency. Not available on Linux."))
                         .setImpact(OptionImpact.LOW)
                         .setDefaultValue(true)
-                        .setEnabledProvider(SodiumOptions::dlssOn, ENABLED)
+                        .setEnabledProvider(state -> dlssOn(state) && Platform.presenterSupported(), ENABLED)
                         .setBinding(value -> {
                             DlssConfig.vulkanPresent = value;
                             VulkanPresenter.retry();
@@ -212,7 +212,7 @@ public class SodiumOptions implements ConfigEntryPoint {
 
     static final String FG_MONITOR_LIMIT_TOOLTIP = "Without VSync: keeps the frames shown just under the monitor's "
         + "refresh rate, like Reflex with G-Sync. More frames than the monitor shows only tear, which looks like shaking "
-        + "blocks when the mouse moves fast. The game renders fewer frames then.";
+        + "blocks when the mouse moves fast. The game renders fewer frames then. Not available on Linux.";
 
     static Component frameGenTooltip(DlssConfig.FrameGenMode mode) {
         String text = switch (mode) {
@@ -223,8 +223,9 @@ public class SodiumOptions implements ConfigEntryPoint {
             case X6 -> "6x: five generated frames per rendered one (multi frame generation, RTX 50, newer drivers).";
         };
         int max = DlssUpscaler.frameGenerationMax();
-        return text(text + (max < 0 ? " Which modes this GPU supports shows once DLSS ran in a world."
-            : max < 3 ? " This GPU supports 2x only." : ""));
+        String base = text + (max < 0 ? " Which modes this GPU supports shows once DLSS ran in a world."
+            : max < 3 ? " This GPU supports 2x only." : "");
+        return text(base + " Not available on Linux.");
     }
 
     static Component presetTooltip(DlssConfig.Preset preset) {

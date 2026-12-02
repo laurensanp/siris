@@ -15,6 +15,8 @@ dependencies {
 	compileOnly "com.terraformersmc:modmenu:21.0.0"
 	// Sodium config API (optional at runtime; the entry point only loads with Sodium)
 	compileOnly files(project.property("sodium_jar"))
+	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
@@ -29,14 +31,21 @@ tasks.withType(JavaCompile).configureEach {
 	it.options.encoding = 'UTF-8'
 }
 
+tasks.withType(Test).configureEach {
+	useJUnitPlatform()
+}
+
 java {
 	sourceCompatibility = JavaVersion.VERSION_25
 	targetCompatibility = JavaVersion.VERSION_25
 }
 
-// Native bridge (built by dlss-bridge/build.bat) and NVIDIA's DLSS runtime are packed into the jar.
+// Native bridge (built by dlss-bridge/build.bat or build-container.sh) and NVIDIA's DLSS runtime are packed into the
+// jar: whichever platform's files exist. A release jar needs both sets.
 tasks.register("copyNatives", Copy) {
-	from("../dlss-bridge/out") { include "siris.dll", "nvngx_dlss.dll", "nvngx_dlssg.dll" }
+	from("../dlss-bridge/out") {
+		include "siris.dll", "nvngx_dlss.dll", "nvngx_dlssg.dll", "libsiris.so", "libnvidia-ngx-dlss*.so*"
+	}
 	from("../dlss-bridge/third_party/ngx") { include "LICENSE.txt"; rename { "NVIDIA_DLSS_LICENSE.txt" } }
 	from("..") { include "THIRD_PARTY_NOTICES.md" }
 	into "src/main/resources/natives"
