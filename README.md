@@ -19,7 +19,8 @@ NVIDIA **DLSS Super Resolution** and **DLSS Frame Generation** for Minecraft 26.
 game's own Vulkan renderer, together with **shader packs on Vulkan** through
 [Vitrail](https://modrinth.com/mod/vitrail-shaders).
 
-Status: **experimental**, personal project, Windows + NVIDIA only. Tested on an RTX 4060 Ti (driver 617,
+Status: **experimental**, personal project, NVIDIA only: Windows, and Linux without Frame Generation
+(see [Linux](#linux)). Tested on an RTX 4060 Ti (driver 617,
 Windows 11) with Solas 3.8. Bug reports welcome in the [issues](https://github.com/laurensanp/siris/issues).
 
 Earlier names: *Iris DLSS Bridge* (`iris-dlss`) and *PYRAXIS*. The jar, config file and log lines are now named
@@ -46,7 +47,7 @@ our Vulkan port of Iris ([iris-vulkan](https://github.com/laurensanp/iris-vulkan
 
 | | |
 |---|---|
-| OS | Windows 10 / 11, 64-bit |
+| OS | Windows 10 / 11, 64-bit; Linux x86_64 (Super Resolution only, see [Linux](#linux)) |
 | GPU | NVIDIA RTX. Super Resolution: RTX 20 or newer. **Frame Generation: RTX 40 / 50 only.** Recent driver. |
 | Game | Minecraft **26.3** with Fabric Loader **0.20.1+** |
 | Not together with | ResolutionScaler / GGTU or other mods that change the render resolution; the old iris-vulkan fork |
@@ -342,12 +343,12 @@ submit signals a timeline semaphore ──────────────�
   [WEITER](https://github.com/laurensanp/weiter) installed it doesn't (its LODs need that read).
 * Motion vectors follow the camera and moving entities (position and body turn, nearest 32), not animated
   parts (legs, heads), water waves or particles: those can smear a little.
-* Only Windows + NVIDIA.
+* Only NVIDIA; on Linux no Frame Generation and no presenter.
 
 ## License
 
 The code in this repository: [MIT](LICENSE). The MIT license does not cover NVIDIA's DLSS runtime files in the
-jar (`nvngx_dlss.dll`, `nvngx_dlssg.dll`): they are NVIDIA's and redistributed under the NVIDIA RTX SDKs license
+jar (`nvngx_dlss.dll`, `nvngx_dlssg.dll`, on Linux `libnvidia-ngx-dlss.so.310.9.16`): they are NVIDIA's and redistributed under the NVIDIA RTX SDKs license
 (`natives/NVIDIA_DLSS_LICENSE.txt` in the jar). `fetch-deps.ps1` downloads the SDK, it is not part of this
 repository. Vitrail (LGPL-3.0), Sodium and shader packs are not included; get them from their authors.
 

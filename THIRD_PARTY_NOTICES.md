@@ -1,4 +1,4 @@
-This file covers the NVIDIA DLSS runtime DLLs shipped in the SIRIS jar (`nvngx_dlss.dll` for Super Resolution, `nvngx_dlssg.dll` for Frame Generation), NVIDIA DLSS SDK v310.9.16. Text copied verbatim from sections 9.5.2 and 9.6 (pages 70-73) of `doc/DLSS_Programming_Guide_Release.pdf` at github.com/NVIDIA/DLSS tag v310.9.16; section 4.2.3 of that guide asks for it to be included with products that ship the DLSS DLL.
+This file covers the NVIDIA DLSS runtime DLLs shipped in the SIRIS jar (`nvngx_dlss.dll` for Super Resolution, `nvngx_dlssg.dll` for Frame Generation; on Linux `libnvidia-ngx-dlss.so.310.9.16` for Super Resolution), NVIDIA DLSS SDK v310.9.16. Text copied verbatim from sections 9.5.2 and 9.6 (pages 70-73) of `doc/DLSS_Programming_Guide_Release.pdf` at github.com/NVIDIA/DLSS tag v310.9.16; section 4.2.3 of that guide asks for it to be included with products that ship the DLSS DLL.
 
 ### 9.5.2 Copyright
 

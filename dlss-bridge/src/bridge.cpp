@@ -1110,33 +1110,6 @@ HWND createPresentWindow(HWND parent, uint32_t width, uint32_t height) {
         static_cast<int>(height), parent, nullptr, instance, nullptr);
 }
 
-HWND createPresentWindowFor(HWND parent, uint32_t width, uint32_t height) {
-    if (GetWindowThreadProcessId(parent, nullptr) == GetCurrentThreadId()) {
-        return createPresentWindow(parent, width, height);
-    }
-    std::atomic<HWND> window{nullptr};
-    std::atomic<bool> ready{false};
-    g_present.windowThread = std::thread([&window, &ready, parent, width, height] {
-        HWND created = createPresentWindow(parent, width, height);
-        g_present.windowThreadId = GetCurrentThreadId();
-        window = created;
-        ready = true;  // window/ready belong to the caller's frame: not touched after this
-        if (!created) {
-            return;
-        }
-        MSG message;
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            DispatchMessageW(&message);
-        }
-        DestroyWindow(created);
-    });
-    while (!ready) {
-        pumpSentMessages();  // creating a child can send messages to the parent's thread
-        Sleep(1);
-    }
-    return window;
-}
-
 void setThreadError(const std::string& message) {
     std::lock_guard<std::mutex> lock(g_present.mutex);
     g_present.threadError = message;
@@ -1875,6 +1848,32 @@ bool waitPumping(std::unique_lock<std::mutex>& lock, double seconds, Predicate d
 // Mods like Ixeris run the game's window on its own thread, not the render thread. A child window made here
 // would join both threads' input queues and only answer while we wait for the presenter, so clicks, alt-tab
 // and window changes hang (issue #5). There the child gets its own thread that always answers.
+HWND createPresentWindowFor(HWND parent, uint32_t width, uint32_t height) {
+    if (GetWindowThreadProcessId(parent, nullptr) == GetCurrentThreadId()) {
+        return createPresentWindow(parent, width, height);
+    }
+    std::atomic<HWND> window{nullptr};
+    std::atomic<bool> ready{false};
+    g_present.windowThread = std::thread([&window, &ready, parent, width, height] {
+        HWND created = createPresentWindow(parent, width, height);
+        g_present.windowThreadId = GetCurrentThreadId();
+        window = created;
+        ready = true;  // window/ready belong to the caller's frame: not touched after this
+        if (!created) {
+            return;
+        }
+        MSG message;
+        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+            DispatchMessageW(&message);
+        }
+        DestroyWindow(created);
+    });
+    while (!ready) {
+        pumpSentMessages();  // creating a child can send messages to the parent's thread
+        Sleep(1);
+    }
+    return window;
+}
 
 void destroyPresentWindow() {
     if (g_present.windowThread.joinable()) {

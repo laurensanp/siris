@@ -31,6 +31,10 @@ public class SodiumOptions implements ConfigEntryPoint {
         return state.readBooleanOption(ENABLED);
     }
 
+    private static boolean presenterOn(ConfigState state) {
+        return dlssOn(state) && Platform.presenterSupported() && state.readBooleanOption(PRESENTER);
+    }
+
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
         builder.registerOwnModOptions()
@@ -102,10 +106,10 @@ public class SodiumOptions implements ConfigEntryPoint {
                         .setName(text("Frame Generation"))
                         .setTooltip(text("DLSS Frame Generation: one generated frame between two rendered ones, "
                             + "about twice the fps shown, slightly more latency. RTX 40/50 only. Needs the DLSS "
-                            + "presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\". Not available on Linux."))
+                            + "presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\"."))
                         .setImpact(OptionImpact.HIGH)
                         .setDefaultValue(true)
-                        .setEnabledProvider(state -> dlssOn(state) && state.readBooleanOption(PRESENTER),
+                        .setEnabledProvider(state -> presenterOn(state),
                             ENABLED, PRESENTER)
                         .setBinding(value -> {
                             DlssConfig.frameGeneration = value;
@@ -118,7 +122,7 @@ public class SodiumOptions implements ConfigEntryPoint {
                         .setImpact(OptionImpact.HIGH)
                         .setDefaultValue(DlssConfig.FrameGenMode.X2)
                         .setAllowedValuesProvider(state -> DlssConfig.FrameGenMode.supported(), ENABLED)
-                        .setEnabledProvider(state -> dlssOn(state) && state.readBooleanOption(PRESENTER)
+                        .setEnabledProvider(state -> presenterOn(state)
                             && state.readBooleanOption(FRAME_GENERATION)
                             && DlssConfig.FrameGenMode.supported().size() > 1, ENABLED, PRESENTER, FRAME_GENERATION)
                         .setElementNameProvider(m -> text(m.label))
@@ -129,14 +133,14 @@ public class SodiumOptions implements ConfigEntryPoint {
                         .setTooltip(text(FG_MONITOR_LIMIT_TOOLTIP))
                         .setImpact(OptionImpact.LOW)
                         .setDefaultValue(false)
-                        .setEnabledProvider(state -> dlssOn(state) && state.readBooleanOption(PRESENTER)
+                        .setEnabledProvider(state -> presenterOn(state)
                             && state.readBooleanOption(FRAME_GENERATION), ENABLED, PRESENTER, FRAME_GENERATION)
                         .setBinding(value -> DlssConfig.fgMonitorLimit = value, () -> DlssConfig.fgMonitorLimit)
                         .setStorageHandler(DlssConfig::save))
                     .addOption(builder.createBooleanOption(PRESENTER)
                         .setName(text("DLSS presenter"))
                         .setTooltip(text("Show frames through the DLSS presenter's own swapchain instead of the "
-                            + "game's. Needed for Frame Generation; also paces frames for lower latency. Not available on Linux."))
+                            + "game's. Needed for Frame Generation; also paces frames for lower latency."))
                         .setImpact(OptionImpact.LOW)
                         .setDefaultValue(true)
                         .setEnabledProvider(state -> dlssOn(state) && Platform.presenterSupported(), ENABLED)
@@ -212,7 +216,7 @@ public class SodiumOptions implements ConfigEntryPoint {
 
     static final String FG_MONITOR_LIMIT_TOOLTIP = "Without VSync: keeps the frames shown just under the monitor's "
         + "refresh rate, like Reflex with G-Sync. More frames than the monitor shows only tear, which looks like shaking "
-        + "blocks when the mouse moves fast. The game renders fewer frames then. Not available on Linux.";
+        + "blocks when the mouse moves fast. The game renders fewer frames then.";
 
     static Component frameGenTooltip(DlssConfig.FrameGenMode mode) {
         String text = switch (mode) {
@@ -223,9 +227,8 @@ public class SodiumOptions implements ConfigEntryPoint {
             case X6 -> "6x: five generated frames per rendered one (multi frame generation, RTX 50, newer drivers).";
         };
         int max = DlssUpscaler.frameGenerationMax();
-        String base = text + (max < 0 ? " Which modes this GPU supports shows once DLSS ran in a world."
-            : max < 3 ? " This GPU supports 2x only." : "");
-        return text(base + " Not available on Linux.");
+        return text(text + (max < 0 ? " Which modes this GPU supports shows once DLSS ran in a world."
+            : max < 3 ? " This GPU supports 2x only." : ""));
     }
 
     static Component presetTooltip(DlssConfig.Preset preset) {

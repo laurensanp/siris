@@ -70,21 +70,22 @@ public class DlssSettingsScreen extends Screen {
             v -> DlssConfig.sharpness = v / 100.0F, v -> v == 0 ? "off" : v + " %",
             "Contrast-adaptive sharpening after DLSS."), dlss);
 
+        boolean fg = dlss && DlssConfig.vulkanPresent && Platform.presenterSupported();
         section(Platform.presenterSupported() ? "Frame Generation" : "Frame Generation (not on Linux: no presenter)");
         add(toggle("Frame Generation", DlssConfig.frameGeneration, "One generated frame between two rendered ones "
-            + "(RTX 40/50). Needs the DLSS presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\". Not available on Linux.",
+            + "(RTX 40/50). Needs the DLSS presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\".",
             value -> {
                 DlssConfig.frameGeneration = value;
                 VulkanPresenter.retry();
-            }), dlss && DlssConfig.vulkanPresent);
+            }), fg);
         java.util.Set<DlssConfig.FrameGenMode> fgModes = DlssConfig.FrameGenMode.supported();
         add(cycle("Generated frames", fgModes.toArray(new DlssConfig.FrameGenMode[0]), DlssConfig.frameGenMode,
             m -> m.label, SodiumOptions::frameGenTooltip, value -> DlssConfig.frameGenMode = value),
-            dlss && DlssConfig.vulkanPresent && DlssConfig.frameGeneration && fgModes.size() > 1);
+            fg && DlssConfig.frameGeneration && fgModes.size() > 1);
         add(toggle("Limit to monitor", DlssConfig.fgMonitorLimit, SodiumOptions.FG_MONITOR_LIMIT_TOOLTIP,
-            value -> DlssConfig.fgMonitorLimit = value), dlss && DlssConfig.vulkanPresent && DlssConfig.frameGeneration);
+            value -> DlssConfig.fgMonitorLimit = value), fg && DlssConfig.frameGeneration);
         add(toggle("DLSS presenter", DlssConfig.vulkanPresent, "Show frames through the DLSS presenter's own "
-            + "swapchain (needed for Frame Generation, paces frames for lower latency). Not available on Linux.", value -> {
+            + "swapchain (needed for Frame Generation, paces frames for lower latency).", value -> {
                 DlssConfig.vulkanPresent = value;
                 VulkanPresenter.retry();
             }), dlss && Platform.presenterSupported());

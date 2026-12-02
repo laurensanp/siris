@@ -30,10 +30,6 @@ public final class Platform {
         return CURRENT;
     }
 
-    public static boolean isLinux() {
-        return CURRENT == Os.LINUX;
-    }
-
     /** The bridge library, loaded with System.load; null where there is none. */
     public static String bridgeFile(Os os) {
         return switch (os) {
