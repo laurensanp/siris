@@ -38,8 +38,10 @@ public class Siris implements ClientModInitializer {
         nativeDir = FabricLoader.getInstance().getGameDir().resolve("siris");
         try {
             Files.createDirectories(nativeDir);
-            for (String name : new String[] {"siris.dll", "nvngx_dlss.dll", "nvngx_dlssg.dll",
-                "NVIDIA_DLSS_LICENSE.txt"}) {
+            if (Platform.bridgeFile() == null) {
+                throw new IOException("no native bridge for " + System.getProperty("os.name"));
+            }
+            for (String name : Platform.nativeFiles()) {
                 try (InputStream in = Siris.class.getResourceAsStream("/natives/" + name)) {
                     if (in == null) {
                         throw new IOException("missing /natives/" + name);
@@ -54,7 +56,7 @@ public class Siris implements ClientModInitializer {
                     }
                 }
             }
-            System.load(nativeDir.resolve("siris.dll").toAbsolutePath().toString());
+            System.load(nativeDir.resolve(Platform.bridgeFile()).toAbsolutePath().toString());
             DlssNative.setDataPath(nativeDir.toAbsolutePath().toString());
             nativeLoaded = true;
             if (DlssConfig.enabled && DlssConfig.disablePackTaa) {

@@ -8,10 +8,14 @@
 
 #include <cstdint>
 
+#ifdef _WIN32
 #ifdef SIRIS_BUILD
 #define SIRIS_API extern "C" __declspec(dllexport)
 #else
 #define SIRIS_API extern "C" __declspec(dllimport)
+#endif
+#else
+#define SIRIS_API extern "C" __attribute__((visibility("default")))
 #endif
 
 enum SirisStatus : int32_t {

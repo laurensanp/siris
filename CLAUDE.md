@@ -191,6 +191,10 @@ Goal: shader packs (Solas) + DLSS SR/FG on Vulkan, in the user's Lunar Client. W
   daemon" happens often, `gradlew --stop` and rerun.
 - Bridge: `dlss-bridge/fetch-deps.ps1`, `dlss-bridge/build.bat` (MSVC 2022, Build Tools are enough). Mod:
   `cd mod && gradlew build` -> `mod/build/libs/siris-*.jar`.
+- Linux x86_64 (2026-12-02, Super Resolution only): `dlss-bridge/CMakeLists.txt`, `fetch-deps.sh` (DLSS SDK v310.9.16),
+  `build-container.sh` (Ubuntu 20.04, runs `check-portable.sh`). `com.siris.Platform` picks the native file names;
+  the presenter and Frame Generation are off on Linux (`bridge.cpp` guards the presenter with `_WIN32`).
+  `Platform.DLSS_LINUX_SO` must follow the SDK version in `fetch-deps.sh`. Tested on an RTX 3060, Wayland.
 - Windows on Arm (2026-11-11, contributor's RTX Spark N1X, driver 621.14): `build.bat` builds for the machine's architecture
   (Arm64 uses DLSS SDK v310.9.16). An IMMEDIATE present carrying `VkPresentIdKHR` crashed in `nvogla64.dll` once the window
   filled the screen (every dev run at 3270x2180); present ids and present wait are FIFO-only now. A jar carries only the bridge

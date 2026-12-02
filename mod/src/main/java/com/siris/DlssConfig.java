@@ -233,6 +233,11 @@ public final class DlssConfig {
         frameGeneration = Boolean.parseBoolean(p.getProperty("frameGeneration", "true"));
         fgMonitorLimit = Boolean.parseBoolean(p.getProperty("fgMonitorLimit", "false"));
         frameGenMode = parse(FrameGenMode.values(), p.getProperty("frameGenMultiplier"), FrameGenMode.X2);
+        if (!Platform.presenterSupported()) {
+            // The presenter and Frame Generation exist only in the Windows bridge.
+            vulkanPresent = false;
+            frameGeneration = false;
+        }
         sharpness = Math.max(0.0F, Math.min(1.0F, parseFloat(p.getProperty("sharpness"), 0.35F)));
         renderScale = Math.max(33, Math.min(100, Math.round(parseFloat(p.getProperty("renderScale"), 67.0F))));
         disablePackTaa = Boolean.parseBoolean(p.getProperty("disablePackTaa", "true"));
