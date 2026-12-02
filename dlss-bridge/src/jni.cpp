@@ -1,7 +1,9 @@
 // JNI entry points for com.siris.DlssNative.
 #define SIRIS_BUILD
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#endif
 #include <jni.h>
 
 #include <string>
@@ -29,12 +31,36 @@ bool readImages(JNIEnv* env, jlongArray array, SirisImage* out, int count) {
 
 }  // namespace
 
+namespace {
+
+// Java strings are UTF-16. wchar_t is UTF-16 on Windows (used as is) and UTF-32 elsewhere (surrogate pairs joined).
+std::wstring widen(JNIEnv* env, jstring text) {
+    const jchar* chars = env->GetStringChars(text, nullptr);
+    jsize length = env->GetStringLength(text);
+    std::wstring out;
+#ifdef _WIN32
+    out.assign(reinterpret_cast<const wchar_t*>(chars), length);
+#else
+    out.reserve(length);
+    for (jsize i = 0; i < length; i++) {
+        char32_t c = chars[i];
+        if (c >= 0xD800 && c < 0xDC00 && i + 1 < length && chars[i + 1] >= 0xDC00 && chars[i + 1] < 0xE000) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (chars[i + 1] - 0xDC00);
+            i++;
+        }
+        out.push_back(static_cast<wchar_t>(c));
+    }
+#endif
+    env->ReleaseStringChars(text, chars);
+    return out;
+}
+
+}  // namespace
+
 extern "C" {
 
 JNIEXPORT void JNICALL Java_com_siris_DlssNative_setDataPath(JNIEnv* env, jclass, jstring dataPath) {
-    const jchar* path = env->GetStringChars(dataPath, nullptr);
-    std::wstring widePath(reinterpret_cast<const wchar_t*>(path), env->GetStringLength(dataPath));
-    env->ReleaseStringChars(dataPath, path);
+    std::wstring widePath = widen(env, dataPath);
     siris_set_data_path(widePath.c_str());
 }
 
@@ -163,9 +189,7 @@ JNIEXPORT jlong JNICALL Java_com_siris_DlssNative_present(JNIEnv* env, jclass, j
 }
 
 JNIEXPORT void JNICALL Java_com_siris_DlssNative_debugCapture(JNIEnv* env, jclass, jint frames, jstring dir) {
-    const jchar* chars = env->GetStringChars(dir, nullptr);
-    std::wstring path(reinterpret_cast<const wchar_t*>(chars), env->GetStringLength(dir));
-    env->ReleaseStringChars(dir, chars);
+    std::wstring path = widen(env, dir);
     siris_debug_capture(frames, path.c_str());
 }
 

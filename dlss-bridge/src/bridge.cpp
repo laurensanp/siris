@@ -1,9 +1,14 @@
 #define SIRIS_BUILD
 #define VK_NO_PROTOTYPES
+#ifdef _WIN32
 #define VK_USE_PLATFORM_WIN32_KHR
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#endif
 #include <vulkan/vulkan.h>
+#ifndef _WIN32
+#include <pthread.h>
+#endif
 
 #include <nvsdk_ngx_vk.h>
 #include <nvsdk_ngx_helpers.h>
@@ -34,6 +39,13 @@ constexpr const char* kEngineVersion = "26.3";
 // Frames the game keeps in flight (RenderPearl waits for submit N-2), plus one of margin.
 constexpr uint64_t kRetireFrames = 3;
 
+#ifdef _WIN32
+constexpr bool kPresenter = true;
+#else
+// The presenter (child window, own swapchain, DLSS-G) is Windows only.
+constexpr bool kPresenter = false;
+#endif
+
 std::string g_message;
 std::wstring g_dataPath;
 
@@ -44,7 +56,9 @@ struct Vk {
     // Instance-level functions.
     PFN_vkGetPhysicalDeviceProperties2 getPhysicalDeviceProperties2 = nullptr;
     PFN_vkGetPhysicalDeviceMemoryProperties getMemoryProperties = nullptr;
+#ifdef _WIN32
     PFN_vkCreateWin32SurfaceKHR createWin32Surface = nullptr;
+#endif
     PFN_vkDestroySurfaceKHR destroySurface = nullptr;
     PFN_vkGetPhysicalDeviceSurfaceSupportKHR getSurfaceSupport = nullptr;
     PFN_vkGetPhysicalDeviceSurfaceCapabilitiesKHR getSurfaceCapabilities = nullptr;
@@ -137,12 +151,58 @@ std::string narrow(const wchar_t* text) {
     if (!text) {
         return {};
     }
+#ifdef _WIN32
     int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, nullptr, 0, nullptr, nullptr);
     std::string out(size > 0 ? size - 1 : 0, '\0');
     if (size > 0) {
         WideCharToMultiByte(CP_UTF8, 0, text, -1, out.data(), size, nullptr, nullptr);
     }
     return out;
+#else
+    // wchar_t is UTF-32 here.
+    std::string out;
+    for (const wchar_t* p = text; *p; p++) {
+        char32_t c = static_cast<char32_t>(*p);
+        if (c < 0x80) {
+            out += static_cast<char>(c);
+        } else if (c < 0x800) {
+            out += static_cast<char>(0xC0 | (c >> 6));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            out += static_cast<char>(0xE0 | (c >> 12));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        } else {
+            out += static_cast<char>(0xF0 | (c >> 18));
+            out += static_cast<char>(0x80 | ((c >> 12) & 0x3F));
+            out += static_cast<char>(0x80 | ((c >> 6) & 0x3F));
+            out += static_cast<char>(0x80 | (c & 0x3F));
+        }
+    }
+    return out;
+#endif
+}
+
+// libnvidia-ngx keeps a ~1 MB buffer on the stack, which is the whole stack of a Java thread (-Xss default).
+void runWithLargeStack(const std::function<void()>& work) {
+#ifdef _WIN32
+    work();
+#else
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, 16u << 20);
+    pthread_t thread;
+    auto entry = [](void* arg) -> void* {
+        (*static_cast<const std::function<void()>*>(arg))();
+        return nullptr;
+    };
+    if (pthread_create(&thread, &attr, entry, const_cast<std::function<void()>*>(&work)) == 0) {
+        pthread_join(thread, nullptr);
+    } else {
+        work();
+    }
+    pthread_attr_destroy(&attr);
+#endif
 }
 
 int32_t fail(int32_t status, const std::string& message) {
@@ -311,7 +371,7 @@ SIRIS_API int32_t siris_create_instance(uint64_t gipaAddress, const void* create
     NVSDK_NGX_FeatureDiscoveryInfo discovery = frameGenerationDiscovery();
     uint32_t fgCount = 0;
     VkExtensionProperties* fgExts = nullptr;
-    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(&discovery, &fgCount, &fgExts))) {
+    if (kPresenter && NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureInstanceExtensionRequirements(&discovery, &fgCount, &fgExts))) {
         for (uint32_t i = 0; i < fgCount; i++) {
             if (hasExtension(available, fgExts[i].extensionName)) {
                 addUnique(names, fgExts[i].extensionName);
@@ -374,7 +434,7 @@ SIRIS_API int32_t siris_create_device(uint64_t gipaAddress, uint64_t instanceHan
     VkExtensionProperties* fgExts = nullptr;
     std::vector<std::string> fgNames;
     g_vk.fgExtensionsMissing.clear();
-    if (NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(instance, physical, &discovery,
+    if (kPresenter && NVSDK_NGX_SUCCEED(NVSDK_NGX_VULKAN_GetFeatureDeviceExtensionRequirements(instance, physical, &discovery,
             &fgCount, &fgExts))) {
         for (uint32_t i = 0; i < fgCount; i++) {
             if (hasExtension(available, fgExts[i].extensionName)) {
@@ -387,7 +447,7 @@ SIRIS_API int32_t siris_create_device(uint64_t gipaAddress, uint64_t instanceHan
     for (const std::string& name : fgNames) {
         addUnique(names, name.c_str());
     }
-    bool opticalFlowExt = hasExtension(available, VK_NV_OPTICAL_FLOW_EXTENSION_NAME);
+    bool opticalFlowExt = kPresenter && hasExtension(available, VK_NV_OPTICAL_FLOW_EXTENSION_NAME);
     if (opticalFlowExt) {
         // RenderPearl requests Vulkan 1.2, before format feature flags 2 became core.
         if (hasExtension(available, VK_KHR_FORMAT_FEATURE_FLAGS_2_EXTENSION_NAME)) {
@@ -396,7 +456,7 @@ SIRIS_API int32_t siris_create_device(uint64_t gipaAddress, uint64_t instanceHan
         addUnique(names, VK_NV_OPTICAL_FLOW_EXTENSION_NAME);
     }
     // The presenter paces frames on when they actually reach the screen (VK_KHR_present_wait).
-    bool presentWaitExt = hasExtension(available, VK_KHR_PRESENT_ID_EXTENSION_NAME)
+    bool presentWaitExt = kPresenter && hasExtension(available, VK_KHR_PRESENT_ID_EXTENSION_NAME)
         && hasExtension(available, VK_KHR_PRESENT_WAIT_EXTENSION_NAME);
 
     // Features: buffer device address (NGX) and optical flow (DLSS-G), set in the game's own feature
@@ -486,7 +546,7 @@ SIRIS_API int32_t siris_create_device(uint64_t gipaAddress, uint64_t instanceHan
     VkDeviceQueueCreateInfo& graphicsQueues = queues[graphics];
     const uint32_t graphicsFamily = graphicsQueues.queueFamilyIndex;
     int32_t presentIndex = -1;
-    if (families[graphicsQueues.queueFamilyIndex].queueCount > graphicsQueues.queueCount) {
+    if (kPresenter && families[graphicsQueues.queueFamilyIndex].queueCount > graphicsQueues.queueCount) {
         presentPriorities.assign(graphicsQueues.pQueuePriorities,
             graphicsQueues.pQueuePriorities + graphicsQueues.queueCount);
         presentPriorities.push_back(graphicsQueues.queueCount > 0 ? graphicsQueues.pQueuePriorities[0] : 1.0f);
@@ -495,7 +555,7 @@ SIRIS_API int32_t siris_create_device(uint64_t gipaAddress, uint64_t instanceHan
         graphicsQueues.pQueuePriorities = presentPriorities.data();
     }
     uint32_t opticalFlowFamily = UINT32_MAX;
-    for (uint32_t i = 0; i < familyCount; i++) {
+    for (uint32_t i = 0; kPresenter && i < familyCount; i++) {
         if (i != graphicsFamily && (families[i].queueFlags & VK_QUEUE_OPTICAL_FLOW_BIT_NV)) {
             opticalFlowFamily = i;
             break;
@@ -551,7 +611,9 @@ SIRIS_API int32_t siris_init() {
     loadInstance(g_vk.gdpa, "vkGetDeviceProcAddr");
     loadInstance(g_vk.getPhysicalDeviceProperties2, "vkGetPhysicalDeviceProperties2");
     loadInstance(g_vk.getMemoryProperties, "vkGetPhysicalDeviceMemoryProperties");
+#ifdef _WIN32
     loadInstance(g_vk.createWin32Surface, "vkCreateWin32SurfaceKHR");
+#endif
     loadInstance(g_vk.destroySurface, "vkDestroySurfaceKHR");
     loadInstance(g_vk.getSurfaceSupport, "vkGetPhysicalDeviceSurfaceSupportKHR");
     loadInstance(g_vk.getSurfaceCapabilities, "vkGetPhysicalDeviceSurfaceCapabilitiesKHR");
@@ -611,15 +673,18 @@ SIRIS_API int32_t siris_init() {
     NVSDK_NGX_FeatureCommonInfo featureInfo{};
     featureInfo.PathListInfo.Path = searchPaths;
     featureInfo.PathListInfo.Length = 1;
-    NVSDK_NGX_Result result = NVSDK_NGX_VULKAN_Init_with_ProjectID(kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM,
-        kEngineVersion, g_dataPath.c_str(), g_vk.instance, g_vk.physicalDevice, g_vk.device, g_vk.gipa, g_vk.gdpa,
-        &featureInfo);
+    NVSDK_NGX_Result result = NVSDK_NGX_Result_Fail;
+    runWithLargeStack([&] {
+        result = NVSDK_NGX_VULKAN_Init_with_ProjectID(kProjectId, NVSDK_NGX_ENGINE_TYPE_CUSTOM,
+            kEngineVersion, g_dataPath.c_str(), g_vk.instance, g_vk.physicalDevice, g_vk.device, g_vk.gipa,
+            g_vk.gdpa, &featureInfo);
+    });
     if (NVSDK_NGX_FAILED(result)) {
         return fail(SIRIS_NGX_INIT_FAILED, ngxError("NGX init failed", result));
     }
     g_vk.ngxInitialized = true;
 
-    result = NVSDK_NGX_VULKAN_GetCapabilityParameters(&g_vk.capabilities);
+    runWithLargeStack([&] { result = NVSDK_NGX_VULKAN_GetCapabilityParameters(&g_vk.capabilities); });
     if (NVSDK_NGX_FAILED(result)) {
         return fail(SIRIS_NGX_INIT_FAILED, ngxError("NGX capability query failed", result));
     }
@@ -649,7 +714,7 @@ SIRIS_API int32_t siris_init() {
 }
 
 SIRIS_API int32_t siris_frame_generation_max() {
-    if (!g_vk.capabilities) {
+    if (!kPresenter || !g_vk.capabilities) {
         return 0;
     }
     if (g_fgMax >= 0) {
@@ -789,6 +854,8 @@ SIRIS_API int32_t siris_evaluate(uint64_t commandBuffer, const SirisImage* color
     }
     return SIRIS_OK;
 }
+
+#ifdef _WIN32
 
 // ---- Presentation -------------------------------------------------------------------------------
 // The finished frame leaves through a Vulkan swapchain on a child window that covers the game
@@ -1041,6 +1108,33 @@ HWND createPresentWindow(HWND parent, uint32_t width, uint32_t height) {
     return CreateWindowExW(WS_EX_NOPARENTNOTIFY, L"SirisPresent", L"",
         WS_CHILD | WS_VISIBLE | WS_DISABLED | WS_CLIPSIBLINGS, 0, 0, static_cast<int>(width),
         static_cast<int>(height), parent, nullptr, instance, nullptr);
+}
+
+HWND createPresentWindowFor(HWND parent, uint32_t width, uint32_t height) {
+    if (GetWindowThreadProcessId(parent, nullptr) == GetCurrentThreadId()) {
+        return createPresentWindow(parent, width, height);
+    }
+    std::atomic<HWND> window{nullptr};
+    std::atomic<bool> ready{false};
+    g_present.windowThread = std::thread([&window, &ready, parent, width, height] {
+        HWND created = createPresentWindow(parent, width, height);
+        g_present.windowThreadId = GetCurrentThreadId();
+        window = created;
+        ready = true;  // window/ready belong to the caller's frame: not touched after this
+        if (!created) {
+            return;
+        }
+        MSG message;
+        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
+            DispatchMessageW(&message);
+        }
+        DestroyWindow(created);
+    });
+    while (!ready) {
+        pumpSentMessages();  // creating a child can send messages to the parent's thread
+        Sleep(1);
+    }
+    return window;
 }
 
 void setThreadError(const std::string& message) {
@@ -1781,32 +1875,6 @@ bool waitPumping(std::unique_lock<std::mutex>& lock, double seconds, Predicate d
 // Mods like Ixeris run the game's window on its own thread, not the render thread. A child window made here
 // would join both threads' input queues and only answer while we wait for the presenter, so clicks, alt-tab
 // and window changes hang (issue #5). There the child gets its own thread that always answers.
-HWND createPresentWindowFor(HWND parent, uint32_t width, uint32_t height) {
-    if (GetWindowThreadProcessId(parent, nullptr) == GetCurrentThreadId()) {
-        return createPresentWindow(parent, width, height);
-    }
-    std::atomic<HWND> window{nullptr};
-    std::atomic<bool> ready{false};
-    g_present.windowThread = std::thread([&window, &ready, parent, width, height] {
-        HWND created = createPresentWindow(parent, width, height);
-        g_present.windowThreadId = GetCurrentThreadId();
-        window = created;
-        ready = true;  // window/ready belong to the caller's frame: not touched after this
-        if (!created) {
-            return;
-        }
-        MSG message;
-        while (GetMessageW(&message, nullptr, 0, 0) > 0) {
-            DispatchMessageW(&message);
-        }
-        DestroyWindow(created);
-    });
-    while (!ready) {
-        pumpSentMessages();  // creating a child can send messages to the parent's thread
-        Sleep(1);
-    }
-    return window;
-}
 
 void destroyPresentWindow() {
     if (g_present.windowThread.joinable()) {
@@ -2296,6 +2364,41 @@ SIRIS_API void siris_presenter_stats(float stats[SIRIS_STATS_COUNT]) {
     stats[9] = g_present.judderMs;
     stats[10] = g_present.presentWaitStuck ? 1.0f : 0.0f;
 }
+
+#else  // !_WIN32: no presenter, Frame Generation or frame capture
+
+namespace {
+void releaseFrameGeneration() {}
+}  // namespace
+
+SIRIS_API int32_t siris_presenter_create(uint64_t, uint32_t, uint32_t, int32_t) {
+    return fail(SIRIS_DEVICE_FAILED, "the DLSS presenter is not available on Linux");
+}
+
+SIRIS_API void siris_presenter_destroy() {}
+SIRIS_API void siris_presenter_frame_start() {}
+SIRIS_API void siris_presenter_set_monitor_limit(int32_t) {}
+SIRIS_API void siris_presenter_set_vsync(int32_t) {}
+SIRIS_API void siris_presenter_set_generated(int32_t) {}
+SIRIS_API uint64_t siris_presenter_timeline() {
+    return 0;
+}
+
+SIRIS_API int32_t siris_present(uint64_t, const SirisImage*, const SirisImage*, const SirisImage*, const SirisImage*,
+    const SirisImage*, const float*, uint64_t* signalValue) {
+    if (signalValue) {
+        *signalValue = 0;
+    }
+    return fail(SIRIS_DEVICE_FAILED, "the DLSS presenter is not available on Linux");
+}
+
+SIRIS_API void siris_debug_capture(int32_t, const wchar_t*) {}
+
+SIRIS_API void siris_presenter_stats(float stats[SIRIS_STATS_COUNT]) {
+    std::fill(stats, stats + SIRIS_STATS_COUNT, 0.0f);
+}
+
+#endif  // _WIN32
 
 SIRIS_API void siris_shutdown() {
     if (!g_vk.device) {
