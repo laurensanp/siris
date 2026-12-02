@@ -1,5 +1,6 @@
 # build outputs
 dlss-bridge/out/
+dlss-bridge/build/
 dlss-bridge/third_party/
 mod/build/
 mod/.gradle/
