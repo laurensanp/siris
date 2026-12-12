@@ -15,7 +15,7 @@
 
 ---
 
-NVIDIA **DLSS Super Resolution** and **DLSS Frame Generation** for Minecraft 26.3, running inside the
+NVIDIA **DLSS Super Resolution** and **DLSS Frame Generation** for Minecraft 26.3 and 26.4, running inside the
 game's own Vulkan renderer, together with **shader packs on Vulkan** through
 [Vitrail](https://modrinth.com/mod/vitrail-shaders).
 
@@ -26,6 +26,20 @@ Windows 11) with Solas 3.8. Bug reports welcome in the [issues](https://github.c
 Earlier names: *Iris DLSS Bridge* (`iris-dlss`) and *PYRAXIS*. The jar, config file and log lines are now named
 `siris` too, and the first start takes over an old `config/iris-dlss.properties`. Until 0.6.0 shader packs ran through
 our Vulkan port of Iris ([iris-vulkan](https://github.com/laurensanp/iris-vulkan), archived); Vitrail replaced it.
+
+## Minecraft 26.4 on Fabric
+
+Build with Java 25 and the Sodium 0.9.4 Fabric jar at `libs/sodium-fabric-0.9.4+mc26.4.jar`.
+Run `./gradlew build` from `mod` after preparing the native bridge as described below.
+For 26.3 use `./gradlew -Pminecraft_version=26.3 build` with Sodium 0.9.2.
+Install only the jar matching the game version. The older Vitrail setup below targets 26.3.
+
+Both presentation modes render through Vulkan. With **Prefer DXGI Present** enabled on Windows,
+Minecraft owns presentation and SIRIS applies DLSS Super Resolution before the HUD.
+The SIRIS Frame Generation presenter requires native Vulkan presentation and supported hardware.
+Restart after changing presentation mode and check the SIRIS surface message in `logs/latest.log`
+for the actual backend. If DXGI is unavailable Minecraft may fall back to Vulkan.
+Iris shader packs can change depth and temporal effects. Check each pack separately.
 
 ## Contents
 
@@ -49,7 +63,7 @@ our Vulkan port of Iris ([iris-vulkan](https://github.com/laurensanp/iris-vulkan
 |---|---|
 | OS | Windows 10 / 11, 64-bit; Linux x86_64 (Super Resolution only, see [Linux](#linux)) |
 | GPU | NVIDIA RTX. Super Resolution: RTX 20 or newer. **Frame Generation: RTX 40 / 50 only.** Recent driver. |
-| Game | Minecraft **26.3** with Fabric Loader **0.20.1+** |
+| Game | Minecraft **26.3 or 26.4** with Fabric Loader **0.20.1+** |
 | Not together with | ResolutionScaler / GGTU or other mods that change the render resolution; the old iris-vulkan fork |
 
 Mods, all in `.minecraft/mods/` (or the Lunar profile's `mods/`):
@@ -69,7 +83,7 @@ tested here.
 
 ## Install (players)
 
-1. Install Fabric Loader for Minecraft 26.3.
+1. Install Fabric Loader for your Minecraft version.
 2. Put the mods from the table above into `mods/`. Remove the old `iris-fabric-vulkan+mc26.3.jar` and
    `iris-dlss-*.jar` (this mod's old name) if you have them.
 3. Put a shader pack (zip) into `shaderpacks/`.

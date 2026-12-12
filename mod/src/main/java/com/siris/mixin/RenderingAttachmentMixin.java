@@ -13,7 +13,7 @@ abstract class RenderingAttachmentMixin {
     // The same texture keeps its full view when shaders sample the mip chain.
     // WrapOperation, not Redirect: Lunar brings its own mixins into VulkanCommandEncoder.
     @WrapOperation(method = "createRenderPass", at = @At(value = "INVOKE",
-        target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanGpuTextureView;vkImageView()J"), require = 2)
+        target = "Lcom/mojang/renderpearl/backend/vulkan/VulkanGpuTextureView;vkImageView()J"), require = 1)
     private long siris$renderingView(VulkanGpuTextureView view, Operation<Long> original) {
         return view.mipLevels() == 1 ? original.call(view) : ((AttachmentView) view).siris$attachmentHandle();
     }

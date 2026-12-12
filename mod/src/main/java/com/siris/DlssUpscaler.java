@@ -9,25 +9,17 @@ import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
-import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-import com.mojang.renderpearl.api.pipeline.ShaderSource;
-import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.pipeline.UniformType;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.nio.ByteBuffer;
-import java.util.Optional;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4d;
 import org.joml.Matrix4f;
@@ -44,7 +36,7 @@ import org.lwjgl.system.MemoryUtil;
  */
 public final class DlssUpscaler {
 
-    private static final String NAMESPACE = "siris";
+    static final String NAMESPACE = "siris";
     /** Rectangles the icon motion pass takes per frame. */
     private static final int ICON_RECTS = 64;
 
@@ -252,54 +244,42 @@ public final class DlssUpscaler {
         """;
 
     /** Our shaders, handed straight to RenderPearl's GLSL -> SPIR-V compiler. */
-    private static final ShaderSource SHADERS = new ShaderSource() {
-        @Override
-        public String getShader(Identifier id, ShaderType type) {
-            return switch (id.toString()) {
-                case NAMESPACE + ":fullscreen" -> VERTEX_SHADER;
-                case NAMESPACE + ":motion_vectors" -> MOTION_SHADER;
-                case NAMESPACE + ":sharpen" -> SHARPEN_SHADER;
-                case NAMESPACE + ":icon_motion" -> ICON_MOTION_SHADER;
-                case NAMESPACE + ":clear_alpha" -> CLEAR_ALPHA_SHADER;
-                case NAMESPACE + ":ui_alpha" -> UI_ALPHA_SHADER;
-                default -> null;
-            };
-        }
+    static String shader(String id) {
+        return switch (id) {
+            case NAMESPACE + ":fullscreen" -> VERTEX_SHADER;
+            case NAMESPACE + ":motion_vectors" -> MOTION_SHADER;
+            case NAMESPACE + ":sharpen" -> SHARPEN_SHADER;
+            case NAMESPACE + ":icon_motion" -> ICON_MOTION_SHADER;
+            case NAMESPACE + ":clear_alpha" -> CLEAR_ALPHA_SHADER;
+            case NAMESPACE + ":ui_alpha" -> UI_ALPHA_SHADER;
+            default -> null;
+        };
+    }
 
-        @Override
-        public CachedIncludeSource getInclude(Identifier id) {
-            return null;
-        }
-
-        @Override
-        public void close() {
-        }
-    };
-
-    private static final RenderPipeline MOTION_PIPELINE = fullscreenPipeline("motion_vectors",
+    private static final DlssPipeline MOTION_PIPELINE = new DlssPipeline("motion_vectors",
         BindGroupLayout.builder().withUniform("DepthSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("HandSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("MotionInfo", UniformType.UNIFORM_BUFFER).build(),
-        new ColorTargetState(Optional.empty(), GpuFormat.RG16_FLOAT, ColorTargetState.WRITE_ALL),
-        new ColorTargetState(Optional.empty(), GpuFormat.R32_FLOAT, ColorTargetState.WRITE_ALL));
-    private static final RenderPipeline SHARPEN_PIPELINE = fullscreenPipeline("sharpen",
+        GpuFormat.RG16_FLOAT,
+        GpuFormat.R32_FLOAT);
+    private static final DlssPipeline SHARPEN_PIPELINE = new DlssPipeline("sharpen",
         BindGroupLayout.builder().withUniform("ColorSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("SharpenInfo", UniformType.UNIFORM_BUFFER).build(),
-        ColorTargetState.DEFAULT);
+        GpuFormat.RGBA8_UNORM);
     private static final int MOTION_INFO_SIZE = motionInfoSize();
     // ~33 KB: too big for the MemoryStack, reused every frame (never freed, lives as long as the game).
     private static final ByteBuffer MOTION_INFO = MemoryUtil.memAlloc(MOTION_INFO_SIZE);
-    private static final RenderPipeline ICON_MOTION_PIPELINE = fullscreenPipeline("icon_motion",
+    private static final DlssPipeline ICON_MOTION_PIPELINE = new DlssPipeline("icon_motion",
         BindGroupLayout.builder().withUniform("IconInfo", UniformType.UNIFORM_BUFFER).build(),
-        new ColorTargetState(Optional.empty(), GpuFormat.RG16_FLOAT, ColorTargetState.WRITE_ALL));
+        GpuFormat.RG16_FLOAT);
     private static final int ICON_INFO_SIZE = iconInfoSize();
-    private static final RenderPipeline CLEAR_ALPHA_PIPELINE = fullscreenPipeline("clear_alpha",
+    private static final DlssPipeline CLEAR_ALPHA_PIPELINE = new DlssPipeline("clear_alpha",
         BindGroupLayout.builder().build(),
-        new ColorTargetState(Optional.empty(), GpuFormat.RGBA8_UNORM, ColorTargetState.WRITE_ALPHA));
-    private static final RenderPipeline UI_ALPHA_PIPELINE = fullscreenPipeline("ui_alpha",
+        GpuFormat.RGBA8_UNORM);
+    private static final DlssPipeline UI_ALPHA_PIPELINE = new DlssPipeline("ui_alpha",
         BindGroupLayout.builder().withUniform("ColorSampler", UniformType.COMBINED_IMAGE_SAMPLER)
             .withUniform("HudlessSampler", UniformType.COMBINED_IMAGE_SAMPLER).build(),
-        ColorTargetState.DEFAULT);
+        GpuFormat.RGBA8_UNORM);
     private static final int SHARPEN_INFO_SIZE = new Std140SizeCalculator().putFloat().putIVec2().get();
 
     /** Dev option -Dsiris.debugLog=true: camera inputs of every upscaled frame. */
@@ -392,19 +372,6 @@ public final class DlssUpscaler {
         return size.get();
     }
 
-    private static RenderPipeline fullscreenPipeline(String name, BindGroupLayout layout, ColorTargetState... targets) {
-        RenderPipeline.Builder builder = RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath(NAMESPACE, "pipeline/" + name))
-            .withVertexShader(Identifier.fromNamespaceAndPath(NAMESPACE, "fullscreen"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath(NAMESPACE, name))
-            .withBindGroupLayout(layout)
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .withCull(false);
-        for (int i = 0; i < targets.length; i++) {
-            builder.withColorTargetState(i, targets[i]);
-        }
-        return builder.build();
-    }
 
     /** Highest Frame Generation multiplier of the GPU: 0 = none, 2, 3 or 4; -1 until DLSS started in a world. */
     public static int frameGenerationMax() {
@@ -456,7 +423,7 @@ public final class DlssUpscaler {
         if (!UI_RECOMPOSITION || clearAlphaPipeline == null || uiAlphaPipeline == null) {
             return;
         }
-        try (RenderPass pass = encoder.createRenderPass(() -> "DLSS clear alpha", frame, Optional.empty())) {
+        try (RenderPass pass = CLEAR_ALPHA_PIPELINE.begin(encoder, frame)) {
             pass.setPipeline(clearAlphaPipeline);
             pass.draw(3, 1, 0, 0);
         }
@@ -534,7 +501,7 @@ public final class DlssUpscaler {
             }
             info = encoder.transientMemory().uploadGpu(data.get(), alignment, GpuBuffer.USAGE_UNIFORM);
         }
-        try (RenderPass pass = encoder.createRenderPass(() -> "DLSS icon motion", motionView, Optional.empty())) {
+        try (RenderPass pass = ICON_MOTION_PIPELINE.begin(encoder, motionView)) {
             pass.setPipeline(iconMotionPipeline);
             pass.setUniform("IconInfo", info);
             pass.draw(3, 1, 0, 0);
@@ -553,7 +520,7 @@ public final class DlssUpscaler {
             return images;
         }
         CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        try (RenderPass pass = encoder.createRenderPass(() -> "DLSS UI alpha", uiAlphaView, Optional.empty())) {
+        try (RenderPass pass = UI_ALPHA_PIPELINE.begin(encoder, uiAlphaView)) {
             pass.setPipeline(uiAlphaPipeline);
             pass.setUniform("ColorSampler", frame, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("HudlessSampler", outputView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
@@ -636,11 +603,11 @@ public final class DlssUpscaler {
                 }
                 DlssConfig.frameGenMode = highest;
             }
-            motionPipeline = compile(MOTION_PIPELINE);
-            sharpenPipeline = compile(SHARPEN_PIPELINE);
-            iconMotionPipeline = compile(ICON_MOTION_PIPELINE);
-            clearAlphaPipeline = compile(CLEAR_ALPHA_PIPELINE);
-            uiAlphaPipeline = compile(UI_ALPHA_PIPELINE);
+            motionPipeline = MOTION_PIPELINE.compile();
+            sharpenPipeline = SHARPEN_PIPELINE.compile();
+            iconMotionPipeline = ICON_MOTION_PIPELINE.compile();
+            clearAlphaPipeline = CLEAR_ALPHA_PIPELINE.compile();
+            uiAlphaPipeline = UI_ALPHA_PIPELINE.compile();
             if (motionPipeline == null || sharpenPipeline == null) {
                 disable("could not compile the motion vector / sharpening shaders");
                 return false;
@@ -714,14 +681,6 @@ public final class DlssUpscaler {
         return appliedQuality == DlssConfig.Quality.CUSTOM ? "Custom " + appliedRenderScale + " %" : appliedQuality.label;
     }
 
-    private static CompiledRenderPipeline compile(RenderPipeline pipeline) {
-        try {
-            return RenderSystem.getDevice().compilePipeline(pipeline, SHADERS, Runnable::run).join().finishCompile();
-        } catch (RuntimeException e) {
-            Siris.LOGGER.error("SIRIS: pipeline {} failed", pipeline.getLocation(), e);
-            return null;
-        }
-    }
 
     private static void releaseResources() {
         if (outputTexture == null) {
@@ -914,11 +873,7 @@ public final class DlssUpscaler {
             ByteBuffer data = EntityMotion.write(builder, currentPosition, delta).get();
             motionInfo = encoder.transientMemory().uploadGpu(data, alignment, GpuBuffer.USAGE_UNIFORM);
         }
-        RenderPassDescriptor motionPass = RenderPassDescriptor.builder(() -> "DLSS motion vectors")
-            .withColorAttachment(motionView, Optional.empty())
-            .withColorAttachment(combinedDepthView, Optional.empty())
-            .build();
-        try (RenderPass pass = encoder.createRenderPass(motionPass)) {
+        try (RenderPass pass = MOTION_PIPELINE.begin(encoder, motionView, combinedDepthView)) {
             pass.setPipeline(motionPipeline);
             pass.setUniform("DepthSampler", worldDepthView, nearest);
             pass.setUniform("HandSampler", lowDepth, nearest);
@@ -950,7 +905,7 @@ public final class DlssUpscaler {
                         .get();
                     sharpenInfo = encoder.transientMemory().uploadGpu(data, alignment, GpuBuffer.USAGE_UNIFORM);
                 }
-                try (RenderPass pass = encoder.createRenderPass(() -> "DLSS sharpen", fullColorView, Optional.empty())) {
+                try (RenderPass pass = SHARPEN_PIPELINE.begin(encoder, fullColorView)) {
                     pass.setPipeline(sharpenPipeline);
                     pass.setUniform("ColorSampler", outputView, nearest);
                     pass.setUniform("SharpenInfo", sharpenInfo);

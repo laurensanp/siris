@@ -3,7 +3,7 @@
   "id": "siris",
   "version": "${version}",
   "name": "SIRIS",
-  "description": "NVIDIA DLSS Super Resolution and Frame Generation for Minecraft 26.3, in the game's Vulkan renderer, with Vitrail shader packs. Uses the NVIDIA DLSS SDK. Not sponsored or endorsed by NVIDIA. NVIDIA is a trademark of NVIDIA Corporation.",
+  "description": "NVIDIA DLSS Super Resolution and Frame Generation for Minecraft ${minecraft_version}, in the game's Vulkan renderer, with Vitrail shader packs. Uses the NVIDIA DLSS SDK. Not sponsored or endorsed by NVIDIA. NVIDIA is a trademark of NVIDIA Corporation.",
   "authors": [
     "laurensanp"
   ],
@@ -30,7 +30,7 @@
   ],
   "depends": {
     "fabricloader": ">=0.20.1",
-    "minecraft": "26.3"
+    "minecraft": "${minecraft_version}"
   },
   "breaks": {
     "resolutionscaler": "*"

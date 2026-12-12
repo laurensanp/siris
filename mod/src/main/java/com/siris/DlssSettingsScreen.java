@@ -19,7 +19,7 @@ import org.jspecify.annotations.Nullable;
  * In-game settings (Mod Menu), the same options as the Sodium page, in sections. Every change applies
  * immediately (DLSS is recreated on the next frame) and is saved.
  */
-public class DlssSettingsScreen extends Screen {
+public class DlssSettingsScreen extends SettingsBase {
 
     private static final int WIDTH = 150;
     private static final int HEIGHT = 20;
@@ -70,9 +70,10 @@ public class DlssSettingsScreen extends Screen {
             v -> DlssConfig.sharpness = v / 100.0F, v -> v == 0 ? "off" : v + " %",
             "Contrast-adaptive sharpening after DLSS."), dlss);
 
-        boolean fg = dlss && DlssConfig.vulkanPresent && Platform.presenterSupported();
+        String blocker = VulkanPresenter.frameGenerationBlocker();
+        boolean fg = dlss && DlssConfig.vulkanPresent && blocker == null;
         section(Platform.presenterSupported() ? "Frame Generation" : "Frame Generation (not on Linux: no presenter)");
-        add(toggle("Frame Generation", DlssConfig.frameGeneration, "One generated frame between two rendered ones "
+        add(toggle("Frame Generation", DlssConfig.frameGeneration, blocker != null ? blocker : "One generated frame between two rendered ones "
             + "(RTX 40/50). Needs the DLSS presenter. Lunar Client: turn off its \"Multi-Threaded Rendering\".",
             value -> {
                 DlssConfig.frameGeneration = value;
@@ -163,8 +164,7 @@ public class DlssSettingsScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float a) {
-        super.extractRenderState(graphics, mouseX, mouseY, a);
+    void drawLabels(GuiGraphicsExtractor graphics) {
         graphics.centeredText(this.font, this.title, this.width / 2, 8, 0xFFFFFFFF);
         graphics.centeredText(this.font, DlssUpscaler.statusLine(), this.width / 2, 20, 0xFFA0A0A0);
         graphics.centeredText(this.font, VulkanPresenter.compactStatus(), this.width / 2, 30, 0xFFA0A0A0);

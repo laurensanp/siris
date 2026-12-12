@@ -26,6 +26,7 @@
     "VulkanCommandEncoderMixin",
     "VulkanConstMixin",
     "VulkanDeviceMixin",
+    ${surfaceMixin}
     "VulkanGpuSamplerMixin",
     "VulkanGpuSurfaceMixin",
     "VulkanInstanceMixin",

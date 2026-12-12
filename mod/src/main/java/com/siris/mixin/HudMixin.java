@@ -15,6 +15,7 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Surrogate;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /** The performance overlay (setting "Overlay"): fps shown / rendered in the top left corner of the HUD. */
@@ -24,9 +25,14 @@ public abstract class HudMixin {
     @Shadow
     public abstract Font getFont();
 
-    @Inject(method = "extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
+    @Inject(method = "extractRenderState",
         at = @At("TAIL"))
     private void siris$overlay(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker, CallbackInfo ci) {
+        siris$overlay(graphics, ci);
+    }
+
+    @Surrogate
+    private void siris$overlay(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         if (DlssConfig.overlay == DlssConfig.Overlay.OFF || minecraft.getDebugOverlay().showDebugScreen()) {
             return;

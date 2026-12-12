@@ -16,7 +16,14 @@ public final class VulkanPresenter {
     private static final String SDL_PROP_WINDOW_WIN32_HWND_POINTER = "SDL.window.win32.hwnd";
     private static final long VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT = 0x10000L;
 
+    private static boolean dxgi;
     private static boolean running;
+
+    public static void surfaceCreated(boolean usesDxgi) {
+        if (usesDxgi) stop();
+        dxgi = usesDxgi;
+        Siris.LOGGER.info("SIRIS: Vulkan surface presentation via {}", dxgi ? "DXGI" : "Vulkan");
+    }
     private static boolean failed;
     private static String failureReason = "";
     private static int width;
@@ -39,13 +46,20 @@ public final class VulkanPresenter {
     private VulkanPresenter() {
     }
 
+    static String frameGenerationBlocker() {
+        if (!Platform.presenterSupported()) return "Frame Generation requires the Windows presenter.";
+        if (DlssUpscaler.frameGenerationMax() == 0) return "NVIDIA reports no DLSS Frame Generation support on this device.";
+        if (dxgi) return "Frame Generation requires native Vulkan presentation. Disable Prefer DXGI Present and restart.";
+        return null;
+    }
+
     public static boolean isRunning() {
         return running;
     }
 
     /** The presenter should show this frame (decided before the game acquires its swapchain image). */
     public static boolean wanted() {
-        return Platform.presenterSupported() && DlssConfig.vulkanPresent && !failed && DlssUpscaler.isActive()
+        return !dxgi && Platform.presenterSupported() && DlssConfig.vulkanPresent && !failed && DlssUpscaler.isActive()
             && DlssUpscaler.hasResources();
     }
 
@@ -229,6 +243,7 @@ public final class VulkanPresenter {
     /** F3 / settings line. */
     /** Short form of {@link #statusLine()} for the settings screen and the overlay. */
     public static String compactStatus() {
+        if (dxgi) return "DXGI (Frame Generation unavailable)";
         if (!Platform.presenterSupported()) {
             return "No presenter on Linux";
         }
@@ -254,6 +269,7 @@ public final class VulkanPresenter {
     }
 
     public static String statusLine() {
+        if (dxgi) return "Output: Minecraft DXGI swapchain (Frame Generation unavailable)";
         if (!Platform.presenterSupported()) {
             return "Output: game swapchain (no presenter on Linux)";
         }

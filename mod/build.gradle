@@ -2,27 +2,34 @@ plugins {
 	id 'net.fabricmc.fabric-loom' version "1.19-SNAPSHOT"
 }
 
-version = "1.5.0+mc26.3"
+def mc = providers.gradleProperty("minecraft_version").getOrElse("26.4")
+def sodium = ["26.3":"0.9.2", "26.4":"0.9.4"][mc]
+if (!sodium) throw new GradleException("Unsupported Minecraft version: $mc")
+version = "1.5.1+mc${mc}"
 group = "com.siris"
+sourceSets.main.java.srcDir "src/${mc}/java"
 
 repositories {
 	maven { url = "https://maven.terraformersmc.com/releases/" }
 }
 
 dependencies {
-	minecraft "com.mojang:minecraft:26.3"
+	minecraft "com.mojang:minecraft:${mc}"
 	implementation "net.fabricmc:fabric-loader:0.20.1"
 	compileOnly "com.terraformersmc:modmenu:21.0.0"
 	// Sodium config API (optional at runtime; the entry point only loads with Sodium)
-	compileOnly files(project.property("sodium_jar"))
+	compileOnly files(project.findProperty("sodium_jar") ?: "../libs/sodium-fabric-${sodium}+mc${mc}.jar")
 	testImplementation "org.junit.jupiter:junit-jupiter:5.11.4"
 	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 processResources {
 	inputs.property "version", project.version
+	filesMatching("siris.mixins.json") {
+		expand surfaceMixin: mc == "26.4" ? '"SurfaceModeMixin",' : ''
+	}
 	filesMatching("fabric.mod.json") {
-		expand "version": project.version
+		expand version: project.version, minecraft_version: mc
 	}
 }
 

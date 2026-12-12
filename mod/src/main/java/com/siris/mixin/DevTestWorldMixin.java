@@ -35,6 +35,12 @@ public class DevTestWorldMixin {
         DevTest.joinAgain = false;
         siris$opened = true;
         Minecraft minecraft = Minecraft.getInstance();
+        // Fabric fires afterTick against the current screen. Defer screen changes until it finishes.
+        minecraft.schedule(() -> siris$join(minecraft));
+    }
+
+    @Unique
+    private void siris$join(Minecraft minecraft) {
         if (minecraft.getLevelSource().levelExists(WORLD)) {
             Siris.LOGGER.info("SIRIS test: joining world {}", WORLD);
             minecraft.createWorldOpenFlows().openWorld(WORLD, () -> minecraft.gui.setScreen(new TitleScreen()));

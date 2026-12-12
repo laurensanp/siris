@@ -32,7 +32,7 @@ public class SodiumOptions implements ConfigEntryPoint {
     }
 
     private static boolean presenterOn(ConfigState state) {
-        return dlssOn(state) && Platform.presenterSupported() && state.readBooleanOption(PRESENTER);
+        return dlssOn(state) && VulkanPresenter.frameGenerationBlocker() == null && state.readBooleanOption(PRESENTER);
     }
 
     @Override
@@ -219,6 +219,8 @@ public class SodiumOptions implements ConfigEntryPoint {
         + "blocks when the mouse moves fast. The game renders fewer frames then.";
 
     static Component frameGenTooltip(DlssConfig.FrameGenMode mode) {
+        String blocker = VulkanPresenter.frameGenerationBlocker();
+        if (blocker != null) return text(blocker);
         String text = switch (mode) {
             case X2 -> "2x: one generated frame per rendered one (RTX 40/50).";
             case X3 -> "3x: two generated frames per rendered one (DLSS 4 multi frame generation, RTX 50).";
@@ -228,7 +230,7 @@ public class SodiumOptions implements ConfigEntryPoint {
         };
         int max = DlssUpscaler.frameGenerationMax();
         return text(text + (max < 0 ? " Which modes this GPU supports shows once DLSS ran in a world."
-            : max < 3 ? " This GPU supports 2x only." : ""));
+            : max == 2 ? " This GPU supports 2x only." : ""));
     }
 
     static Component presetTooltip(DlssConfig.Preset preset) {
